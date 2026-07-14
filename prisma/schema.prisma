@@ -1,0 +1,186 @@
+// Prisma schema cho Kim Academy.
+// Dùng SQLite cho dev; giữ tương thích Postgres (chỉ đổi provider + DATABASE_URL).
+// SQLite không hỗ trợ enum -> dùng String kèm comment liệt kê giá trị hợp lệ.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// GVNN
+model Teacher {
+  id        Int           @id @default(autoincrement())
+  name      String        @unique
+  active    Boolean       @default(true)
+  note      String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @default(now()) @updatedAt
+  rates     TeacherRate[]
+  sessions  Session[]
+  templates ScheduleTemplate[]
+}
+
+// Đơn giá/giờ theo năm (lịch sử đơn giá) — tiền = Int (VND)
+model TeacherRate {
+  id          Int     @id @default(autoincrement())
+  teacherId   Int
+  year        Int
+  ratePerHour Int
+  updatedAt   DateTime @default(now()) @updatedAt
+  teacher     Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, year])
+}
+
+// Lớp/GRADE — danh mục
+model Class {
+  id        Int                @id @default(autoincrement())
+  name      String             @unique
+  level     String?
+  students  Student[]
+  templates ScheduleTemplate[]
+}
+
+model Student {
+  id         Int      @id @default(autoincrement())
+  code       String   @unique // mã HV — khóa import
+  nameVi     String?
+  nameEn     String?
+  displayKey String // "VI - EN" — KHÔNG unique (có thể trùng)
+  grade      String?
+  classId    Int?
+  zaloGroup  String?
+  status     String   @default("ACTIVE") // ACTIVE | STOPPED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  class           Class?           @relation(fields: [classId], references: [id])
+  payments        Payment[]
+  sessionStudents SessionStudent[]
+  templates       ScheduleTemplate[]
+
+  @@index([displayKey])
+}
+
+// 1 buổi = nguồn dữ liệu gốc. Tiền = Int, giờ = Float.
+model Session {
+  id             Int      @id @default(autoincrement())
+  date           DateTime
+  week           Int?
+  dayOfWeek      String?
+  month          Int
+  year           Int
+  teacherId      Int
+  grade          String?
+  startTime      String?
+  endTime        String?
+  durationMin    Int?
+  hourForStudent Float    @default(0.5)
+  hourForTeacher Float    @default(0.5)
+  state          String? // COMPLETED | CANCELLED | ... (chuỗi gốc từ Excel)
+  paid           Boolean  @default(false) // A2: cờ "đã chốt lương tháng" (khóa sửa sau khi chốt lương GV). Dùng ở GĐ5.
+  recordingUrl   String?
+  postedVideo    String?
+  noteInternal   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
+
+  teacher  Teacher          @relation(fields: [teacherId], references: [id])
+  students SessionStudent[]
+
+  @@index([teacherId, month, year])
+  @@index([date])
+  @@index([week])
+}
+
+// n-n buổi <-> học viên, kèm điểm & điểm danh
+model SessionStudent {
+  id        Int     @id @default(autoincrement())
+  sessionId Int
+  studentId Int
+  attended  Boolean @default(true)
+  score     String?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+  @@index([sessionId])
+}
+
+// Mỗi lần thu học phí của 1 HV — tiền = Int (VND)
+// B4: amount có thể ÂM cho HOAN/DIEUCHINH. type phân loại khoản.
+model Payment {
+  id                Int      @id @default(autoincrement())
+  studentId         Int
+  date              DateTime
+  month             Int
+  year              Int
+  amount            Int
+  type              String   @default("THU") // THU | HOAN | DIEUCHINH
+  method            String?
+  note              String?
+  collectedByUserId Int?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @default(now()) @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([month, year])
+}
+
+// Đăng nhập + phân quyền
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String // ADMIN | ACCOUNTANT | ACADEMIC
+  createdAt    DateTime @default(now())
+}
+
+// B1: Khung lịch mẫu hàng tuần (TKB mẫu) — dùng để tự sinh Session.
+// Mỗi khung gắn với 1 HV (studentId) hoặc 1 lớp (classId), lặp theo dayOfWeek.
+model ScheduleTemplate {
+  id          Int      @id @default(autoincrement())
+  studentId   Int?
+  classId     Int?
+  teacherId   Int
+  dayOfWeek   Int // 0=CN..6=T7 (theo Date.getDay)
+  startTime   String // "HH:mm"
+  durationMin Int      @default(30)
+  grade       String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  teacher Teacher  @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  student Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class   Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  @@index([teacherId])
+  @@index([studentId])
+  @@index([active])
+}
+
+// B4: Nhật ký thay đổi (audit trail) — ghi mọi create/update/delete quan trọng.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  entity    String // Student | Teacher | Session | Payment | TeacherRate | ScheduleTemplate
+  entityId  Int?
+  action    String // CREATE | UPDATE | DELETE
+  userId    Int?
+  userName  String? // lưu tên tại thời điểm ghi (tránh join)
+  changes   String? // JSON string mô tả thay đổi/nội dung
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([userId])
+  @@index([createdAt])
+}

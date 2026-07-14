@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Kích hoạt dark mode theo class trên <html> (class-based, không theo prefers). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ===== DESIGN TOKENS ===== */
+:root {
+  /* Nền & mực (light) */
+  --background: #f8fafc; /* slate-50 */
+  --surface: #ffffff;
+  --surface-2: #f1f5f9; /* slate-100 */
+  --foreground: #1e293b; /* slate-800 */
+  --muted: #64748b; /* slate-500 */
+  --muted-2: #94a3b8; /* slate-400 */
+  --border: #e2e8f0; /* slate-200 */
+  --border-strong: #cbd5e1; /* slate-300 */
+
+  /* Màu thương hiệu / trạng thái (đã kiểm chứng dataviz) */
+  --primary: #2563eb; /* blue-600 */
+  --primary-hover: #1d4ed8; /* blue-700 */
+  --primary-fg: #ffffff;
+  --success: #059669; /* emerald-600 */
+  --warning: #d97706; /* amber-600 */
+  --danger: #dc2626; /* red-600 */
+  --danger-hover: #b91c1c; /* red-700 */
+
+  /* Nền nhạt cho badge/hàng cảnh báo */
+  --danger-soft: #fef2f2; /* red-50 */
+  --warning-soft: #fffbeb; /* amber-50 */
+  --success-soft: #ecfdf5; /* emerald-50 */
+  --primary-soft: #eff6ff; /* blue-50 */
+
+  /* Spacing / radius / shadow / typography */
+  --radius: 0.75rem; /* rounded-xl */
+  --radius-sm: 0.5rem;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  --background: #0b1120; /* slate-950-ish */
+  --surface: #1e293b; /* slate-800 */
+  --surface-2: #334155; /* slate-700 */
+  --foreground: #e2e8f0; /* slate-200 */
+  --muted: #94a3b8; /* slate-400 */
+  --muted-2: #64748b; /* slate-500 */
+  --border: #334155; /* slate-700 */
+  --border-strong: #475569; /* slate-600 */
+
+  --primary: #3b82f6; /* blue-500 */
+  --primary-hover: #60a5fa; /* blue-400 */
+  --primary-fg: #ffffff;
+  --success: #10b981; /* emerald-500 */
+  --warning: #f59e0b; /* amber-500 */
+  --danger: #ef4444; /* red-500 */
+  --danger-hover: #f87171; /* red-400 */
+
+  --danger-soft: #450a0a; /* red-950 */
+  --warning-soft: #451a03; /* amber-950 */
+  --success-soft: #022c22; /* emerald-950 */
+  --primary-soft: #172554; /* blue-950 */
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.5), 0 1px 2px -1px rgb(0 0 0 / 0.5);
+}
+
+/* Cho phép dùng token qua class Tailwind: bg-surface, text-foreground, v.v. */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-border-token: var(--border);
+  --color-brand: var(--primary);
+  --color-brand-hover: var(--primary-hover);
+  --color-success-token: var(--success);
+  --color-warning-token: var(--warning);
+  --color-danger-token: var(--danger);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+}
+
+/* Focus-visible nhất quán cho accessibility */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Ẩn khi in cho các phần tử tiện ích */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  /* Khi in phiếu: ẩn sidebar/topbar, chỉ để phiếu */
+  aside,
+  header {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .receipt {
+    border: none !important;
+    box-shadow: none !important;
+    max-width: 148mm !important; /* A5 rộng */
+    margin: 0 auto !important;
+  }
+  @page {
+    size: A5;
+    margin: 12mm;
+  }
+}
